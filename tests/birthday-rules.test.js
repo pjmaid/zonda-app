@@ -24,7 +24,7 @@ test('valida fecha de nacimiento gregoriana completa, incluida la fecha de hoy',
 });
 
 test('incluye varios cumpleaños sin visita y devuelve sólo identificadores y códigos', () => {
-  const list = rows([patient('p1'), patient('p2', {estado:'screening', estudioId:'s2',
+  const list = rows([patient('p1'), patient('p2', {estado:'activo', estudioId:'s2',
     fechaNacimiento:'2001-12-10'}), patient('otro', {fechaNacimiento:'1988-12-11'})]);
   assert.deepEqual(list.sort((a,b) => a.patientId.localeCompare(b.patientId)), [
     {patientId:'p1', studyId:'s1', code:'DEM-p1', studyCode:'DEM-A'},
@@ -42,7 +42,7 @@ test('omite estudios no autorizados, desconocidos o anulados incluso si hay paci
 });
 
 test('omite fichas anuladas, fuera de seguimiento y fechas ausentes, incoherentes o futuras', () => {
-  const out = rows([patient('anulado', {anulado:true}), patient('final', {estado:'finalizado'}),
+  const out = rows([patient('en-screening', {estado:'screening'}), patient('sin-estado', {estado:undefined}), patient('anulado', {anulado:true}), patient('final', {estado:'finalizado'}),
     patient('retiro', {estado:'discontinuado'}), patient('fallo', {estado:'fallo'}),
     patient('sin-fecha', {fechaNacimiento:undefined}), patient('nulo', {fechaNacimiento:null}),
     patient('futuro', {fechaNacimiento:'2032-12-10'}), patient('inválido', {fechaNacimiento:'XXXX-12-10'})]);

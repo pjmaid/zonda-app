@@ -53,7 +53,7 @@
     const mmdd=today.slice(5), feb28=mmdd==='02-28' && !leap(+today.slice(0,4));
     const out=[];
     for(const p of patients){
-      if(!p || !p.id || p.anulado || !['activo','screening'].includes(p.estado) ||
+      if(!p || !p.id || p.anulado || p.estado!=='activo' ||
          !studiesById.has(p.estudioId) || !validBirthDate(p.fechaNacimiento,today)) continue;
       const birthday=p.fechaNacimiento.slice(5);
       if(birthday!==mmdd && !(feb28 && birthday==='02-29')) continue;

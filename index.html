@@ -8,6 +8,9 @@
 <script src="ctcae.js"></script>
 <script src="quality-rules.js"></script>
 <script src="today-rules.js"></script>
+<script src="birthday-push-client.js"></script>
+<script src="patient-contacts.js"></script>
+<link rel="manifest" href="/zonda.webmanifest">
 <script src="flow-trace.js"></script>
 <script src="clinical-rag-policy.js"></script>
 <script src="safety-report-store.js"></script>
@@ -255,9 +258,21 @@ details>summary{color:var(--acc-dark)}
     <div id="dashCards"></div>
     <section id="dashBirthdays" class="card" aria-labelledby="birthdayTitle" hidden>
       <h3 id="birthdayTitle"><span aria-hidden="true">🎂</span> Cumpleaños de hoy</h3>
-      <p class="muted small">Pacientes en seguimiento en tus estudios a quienes podés saludar hoy.</p>
+      <p class="muted small">Pacientes activos de tus estudios a quienes podés saludar hoy.</p>
+      <p class="muted small">WhatsApp y correo abren el canal elegido para que el equipo pueda saludar al paciente.</p>
       <ul id="birthdayRows"></ul>
     </section>
+    <details id="birthdayPushPanel" class="card">
+      <summary><strong>Avisos de cumpleaños en este navegador</strong></summary>
+      <p>A partir de las 9, hora local de este dispositivo, podés recibir un solo aviso con la pestaña cerrada si hoy cumple años algún paciente activo de tus estudios. En <strong>Hoy</strong> vas a ver a cada paciente por separado.</p>
+      <p class="muted small">Activalos en un dispositivo personal. Pueden aparecer en la pantalla bloqueada después de cerrar sesión. El mensaje no incluye datos de pacientes. Podés desactivarlos acá en cualquier momento.</p>
+      <p id="birthdayPushStatus" role="status" aria-live="polite">Abrí esta sección para configurar los avisos.</p>
+      <div class="toolbar">
+        <button type="button" id="birthdayPushEnable" class="primary" hidden>Activar avisos</button>
+        <button type="button" id="birthdayPushDisable" hidden>Desactivar avisos</button>
+        <button type="button" id="birthdayPushRetry" hidden>Volver a comprobar</button>
+      </div>
+    </details>
     <div id="dashPriorities"></div>
     <h3>Visitas pendientes</h3>
     <div class="toolbar">
@@ -524,6 +539,21 @@ details>summary{color:var(--acc-dark)}
       <label>Notas del paciente</label>
       <textarea id="paNotas" rows="3" placeholder="Comorbilidades relevantes, brazo asignado, observaciones..."></textarea>
     </div>
+
+    <details class="card" id="paContactPanel">
+      <summary><strong>Contacto del paciente (opcional)</strong></summary>
+      <p class="muted small">El equipo autorizado del estudio puede consultar estos datos para comunicarse con el paciente. Se guardan por separado. No se incluyen en las exportaciones clínicas, en la IA ni en los avisos del navegador.</p>
+      <p id="paContactInfo" role="status" aria-live="polite"></p>
+      <div id="paContactInputs" class="row" hidden>
+        <div class="grow"><label for="paContactName">Nombre y apellido</label><input type="text" id="paContactName" maxlength="160" autocomplete="off" disabled></div>
+        <div class="grow"><label for="paContactWhatsApp">WhatsApp (con +país para abrir el chat)</label><input type="tel" id="paContactWhatsApp" maxlength="40" autocomplete="off" placeholder="+54 9 …" disabled></div>
+        <div class="grow"><label for="paContactEmail">Correo electrónico</label><input type="email" id="paContactEmail" maxlength="254" autocomplete="off" disabled></div>
+      </div>
+      <div class="toolbar" style="margin-top:8px">
+        <button id="paContactSave" type="button" hidden>Guardar contacto</button>
+        <button id="paContactRetry" type="button" hidden>Revisar contacto</button>
+      </div>
+    </details>
 
     <div class="card">
       <div class="toolbar" style="margin-bottom:6px">
@@ -2862,6 +2892,42 @@ const TAB_OF_VIEW = {
   'view-agenda':'agenda', 'view-prep':'agenda', 'view-kpi':'kpi',
   'view-airep':'tools', 'view-chk':'tools', 'view-fact':'fact'
 };
+const patientContacts=ZondaPatientContacts.attach({
+  doc:document,getBirthdays:currentBirthdays,confirmDiscard:message=>confirm(message),notify:toast,
+  getContext(){
+    if(!birthdaySessionReady || !Store.online() || !SESSION || !CURRENT_USER || !MEMBRESIA?.org_id || !MEMBRESIA?.user_id ||
+      !ME || ME.activo===false || ME.pendiente || $('appShell').classList.contains('hidden')) return null;
+    return {session:SESSION,scope:JSON.stringify([MEMBRESIA.org_id,MEMBRESIA.user_id,ME.rol,ME.estudios||[]])};
+  },
+  async request(fn,args){
+    const r=await supaFetch('/rest/v1/rpc/'+fn,{method:'POST',body:JSON.stringify(args)});
+    if(!r.ok){const error=Error('No se pudo confirmar el contacto.');const body=await r.json().catch(()=>null);error.code=body?.code;throw error;}
+    return r.json();
+  }
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)patientContacts.clearDashboard();else patientContacts.dashboard(true);});
+const birthdayPushPanel=ZondaBirthdayPush.attach({
+  env:window,details:$('birthdayPushPanel'),status:$('birthdayPushStatus'),enable:$('birthdayPushEnable'),
+  disable:$('birthdayPushDisable'),retry:$('birthdayPushRetry'),
+  getContext(){
+    if(!birthdaySessionReady || !Store.online() || !SESSION || !CURRENT_USER || !MEMBRESIA?.org_id || !MEMBRESIA?.user_id ||
+       !ME || ME.activo===false || ME.pendiente || $('appShell').classList.contains('hidden')) return null;
+    return {session:SESSION,key:JSON.stringify([supaBase(),MEMBRESIA.org_id,MEMBRESIA.user_id])};
+  },
+  async request(path,body){
+    const r=await supaFetch(path,body===null?{method:'GET'}:{method:'POST',body:JSON.stringify(body)});
+    if(!r.ok) throw Error('No se pudo confirmar la operación de avisos.');
+    const text=await r.text();
+    return text.trim()?JSON.parse(text):null;
+  }
+});
+if(navigator.serviceWorker) navigator.serviceWorker.addEventListener('message',event=>{
+  if(event.origin!==location.origin || event.data?.type!=='zonda-abrir-recordatorio' || !birthdaySessionReady) return;
+  const active=document.querySelector('.view:not(.hidden)');
+  if(active && ['view-dashboard','view-patients','view-studies','view-visits'].includes(active.id) && !document.querySelector('.modal-back:not(.hidden)')){
+    showView('view-dashboard'); refreshBirthdayClock();
+  }else toast('Hay un recordatorio en Hoy. Podés consultarlo cuando termines esta tarea.');
+});
 let safetyPage = null;
 let birthdaySessionReady=false, birthdayTimer=null, birthdaySnapshot='';
 function currentBirthdays(){
@@ -2871,13 +2937,14 @@ function currentBirthdays(){
 }
 function renderBirthdayNotice(){
   const rows=currentBirthdays(), signature=JSON.stringify(rows);
-  if(signature===birthdaySnapshot) return;
+  if(signature===birthdaySnapshot){ if(typeof patientContacts!=='undefined') patientContacts.dashboard(); return; }
   const list=$('birthdayRows'), box=$('dashBirthdays'), badge=$('birthdayBadge');
   const fragment=document.createDocumentFragment();
   for(const row of rows){
     const li=document.createElement('li'), label=document.createElement('span'), btn=document.createElement('button');
     const patient='Paciente '+(row.code||'sin código'), study='Estudio '+(row.studyCode||'sin código');
     label.textContent=patient+' · '+study;
+    li.setAttribute('data-study-id',row.studyId);li.setAttribute('data-patient-id',row.patientId);
     btn.type='button'; btn.className='ghost'; btn.textContent='Ver ficha';
     btn.setAttribute('aria-label','Ver ficha de '+patient+' · '+study);
     btn.addEventListener('click',()=>{
@@ -2893,6 +2960,7 @@ function renderBirthdayNotice(){
   if(rows.length){ const msg=rows.length+' cumpleaños hoy'; badge.setAttribute('aria-label',msg); badge.title=msg; }
   else{ badge.removeAttribute('aria-label'); badge.removeAttribute('title'); }
   birthdaySnapshot=signature;
+  if(typeof patientContacts!=='undefined') patientContacts.dashboard(true);
 }
 function refreshBirthdayClock(){
   clearTimeout(birthdayTimer); birthdayTimer=null;
@@ -2921,6 +2989,10 @@ function showView(id){
     if(id==='view-studies') renderStudies();
     if(id==='view-study-edit') renderDocsList();
   }
+  if(typeof patientContacts!=='undefined'){
+    if(id!=='view-patient-edit' && !$('view-patient-edit').classList.contains('hidden') && !patientContacts.canLeave()) return;
+    if(id!=='view-dashboard') patientContacts.clearDashboard();
+  }
   $$('.view').forEach(v=>v.classList.add('hidden'));
   view.classList.remove('hidden');
   if(typeof applyLang==='function') setTimeout(applyLang, 0);
@@ -2935,6 +3007,7 @@ function showView(id){
   window.scrollTo(0,0);
   const heading = view.querySelector('h1,h2,h3');
   if(heading){ heading.setAttribute('tabindex','-1'); heading.focus({preventScroll:true}); }
+  if(id==='view-dashboard' && typeof patientContacts!=='undefined') patientContacts.dashboard(true);
   if(window.ZondaUi) window.ZondaUi.viewChanged();
 }
 $$('#tabs button').forEach(b=>b.addEventListener('click', ()=>showView('view-'+b.dataset.tab)));
@@ -3065,6 +3138,8 @@ async function savePersonalPassword(password,token){
 function clearPrivateSessionData(){
   if(typeof closeSafetyReports==='function') closeSafetyReports();
   if(typeof stopBirthdayNotices==='function') stopBirthdayNotices();
+  if(typeof birthdayPushPanel!=='undefined') birthdayPushPanel.invalidate();
+  if(typeof patientContacts!=='undefined') patientContacts.reset();
   DB={studies:[],patients:[],visits:[],docs:[],users:[],records:[],checklists:[],settings:[]};
   if(typeof Store.resetMeta==='function') Store.resetMeta();
   if(typeof DOC_RECOVERY_FILES!=='undefined') DOC_RECOVERY_FILES.clear();
@@ -3384,6 +3459,7 @@ async function enterApp(){
   await syncAuditQueue();
   renderAll();
   birthdaySessionReady=true; refreshBirthdayClock();
+  birthdayPushPanel.refresh();
   showView('view-dashboard');
   applyLang();
 }
@@ -4049,10 +4125,11 @@ function openPatientEditor(id){
   $('paAiNotice').innerHTML = '';
   renderPaCriterios();
   renderPaDocs();
+  if(typeof patientContacts!=='undefined') patientContacts.openEditor(p?.id,$('paEstudio').value);
   showView('view-patient-edit');
 }
 
-$('paEstudio').addEventListener('change', ()=>{ PA_CRIT={}; PA_JUST={}; $('paAiNotice').innerHTML=''; renderPaCriterios(); renderPaConmed(); });
+$('paEstudio').addEventListener('change', ()=>{ if(typeof patientContacts!=='undefined' && patientContacts.studyChanged()===false) return; PA_CRIT={}; PA_JUST={}; $('paAiNotice').innerHTML=''; renderPaCriterios(); renderPaConmed(); });
 
 function renderPaCriterios(){
   const st = getStudy($('paEstudio').value);
@@ -4146,6 +4223,8 @@ function updateEligBanner(){
 
 $('btnSavePatient').addEventListener('click', async ()=>{
   const btn=$('btnSavePatient'); if(btn.disabled) return;
+  const contacts=typeof patientContacts==='undefined'?null:patientContacts;
+  if(contacts && !contacts.validate()) return;
   const codigo = $('paCodigo').value.trim(), inic = $('paIniciales').value.trim();
   if(!codigo){ toast('Completá el código del paciente.'); return; }
   if(!inic){ toast('Completá las iniciales.'); return; }
@@ -4184,7 +4263,8 @@ $('btnSavePatient').addEventListener('click', async ()=>{
   });
   btn.disabled=true;
   try{
-  if(!await persist('patients', p)) return;
+  const clinicalAlreadySaved=contacts?.retryOfSavedPatient(p,previo);
+  if(!clinicalAlreadySaved && !await persist('patients', p)) return;
   if(PA_CONMED===formularioMedicacion) $('paId').value=p.id;
   /* Una sola fuente de verdad: la ficha del paciente y Herramientas → Medicación concomitante usan estos mismos registros. */
   if(bajas.size){
@@ -4209,6 +4289,9 @@ $('btnSavePatient').addEventListener('click', async ()=>{
   let aviso='';
   try{ await sincronizarEvolucionesClinicas(p.id); }
   catch(e){ aviso='⚠ Paciente y medicación guardados; quedaron evoluciones pendientes de actualizar: '+e.message; }
+  if(contacts && PA_CONMED===formularioMedicacion && !await contacts.saveAfterPatient(p)){
+    toast('La ficha clínica quedó guardada. Revisá el contacto y reintentá con Guardar contacto.');return;
+  }
   if(!p.fechaBasal && (p.estado==='activo'||p.estado==='screening'))
     toast(aviso||'Paciente guardado. Cargá la fecha basal para calcular las próximas visitas.');
   else toast(aviso||'Paciente guardado.');

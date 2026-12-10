@@ -1,5 +1,11 @@
 # Registro de cambios
 
+## 0.9.6.8 — 2026-12-10
+
+Los avisos de cumpleaños incluyen únicamente a pacientes con estado **Activo**. Cada usuario puede activar un aviso diario en su navegador personal desde **Hoy → Avisos de cumpleaños en este navegador**, incluso con la pestaña cerrada. El aviso de pantalla bloqueada es genérico. Los códigos de pacientes y estudios se consultan dentro de la sesión.
+
+En modo online, la ficha permite cargar nombre, WhatsApp y correo opcionales para el equipo del protocolo. «Cumpleaños de hoy» muestra una fila por paciente y ofrece los canales cargados para iniciar el saludo manualmente. Los contactos se guardan por centro y protocolo, separados del registro clínico, del respaldo JSON descargable y de los datos enviados a IA.
+
 ## 0.9.6.7 — 2026-12-10
 
 La ficha del paciente permite guardar una fecha de nacimiento opcional. Al ingresar a «Hoy», el equipo ve los cumpleaños de pacientes activos o en screening de los estudios que tiene asignados. Con la sesión abierta, la lista se actualiza al cambiar el día local. Para quienes nacieron el 29 de febrero, el aviso aparece el 28 de febrero en años no bisiestos. El aviso queda dentro de Zonda y el equipo decide si corresponde saludar.

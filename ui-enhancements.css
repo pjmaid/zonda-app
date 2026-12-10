@@ -78,3 +78,5 @@ main:focus, .view > h1:focus, .view > h2:focus, .view > h3:focus { outline: none
 @media print {
   .skip-link, #connectionBanner, #environmentBanner, #toast, #syncStatus { display: none !important; }
 }
+#birthdayRows .birthday-contact { flex: 1 0 100%; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+#paContactPanel summary, #birthdayPushPanel summary { cursor: pointer; }

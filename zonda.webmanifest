@@ -1,0 +1,14 @@
+{
+  "id": "/",
+  "name": "Zonda",
+  "short_name": "Zonda",
+  "lang": "es-AR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#152736",
+  "background_color": "#f2f5f8",
+  "icons": [
+    {"src": "/zonda-icon.svg", "type": "image/svg+xml", "sizes": "any", "purpose": "any"}
+  ]
+}

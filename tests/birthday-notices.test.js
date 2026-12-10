@@ -51,7 +51,8 @@ function setup(){
   const DB={
     studies:[{id:'s',codigo:'S'},{id:'t',codigo:'T'}],
     patients:[makePatient('1','s','1970-12-10'),makePatient('2','s','1980-12-10'),
-      makePatient('3','t','1990-12-10'),makePatient('4','s','2000-12-11')]
+      makePatient('3','t','1990-12-10'),makePatient('4','s','2000-12-11'),
+      {...makePatient('5','s','1990-12-10'),estado:'screening'}]
   };
   let now=new Date(2026,11,10,23,59,59,750).getTime(), seq=0;
   class Clock extends Date { constructor(...args){ super(...(args.length?args:[now])); } }
