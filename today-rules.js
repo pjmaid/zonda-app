@@ -39,5 +39,27 @@
     const weight={bad:0,warn:1,gray:2};
     return out.sort((a,b)=>(weight[a.level]??9)-(weight[b.level]??9)||a.title.localeCompare(b.title));
   }
-  return {priorities,openState};
+  const leap = year => year%4===0 && (year%100!==0 || year%400===0);
+  function validISO(iso){
+    if(typeof iso!=='string' || iso.length!==10 || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return false;
+    const year=+iso.slice(0,4), month=+iso.slice(5,7), day=+iso.slice(8);
+    return year>=1 && month>=1 && month<=12 && day>=1 &&
+      day<=[31,leap(year)?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+  }
+  function validBirthDate(iso,today){ return validISO(today) && validISO(iso) && iso<=today; }
+  function birthdaysToday({today,patients=[],studies=[]}={}){
+    if(!validISO(today)) return [];
+    const studiesById=new Map(studies.filter(s=>s && s.id && !s.anulado).map(s=>[s.id,s]));
+    const mmdd=today.slice(5), feb28=mmdd==='02-28' && !leap(+today.slice(0,4));
+    const out=[];
+    for(const p of patients){
+      if(!p || !p.id || p.anulado || !['activo','screening'].includes(p.estado) ||
+         !studiesById.has(p.estudioId) || !validBirthDate(p.fechaNacimiento,today)) continue;
+      const birthday=p.fechaNacimiento.slice(5);
+      if(birthday!==mmdd && !(feb28 && birthday==='02-29')) continue;
+      out.push({patientId:p.id,studyId:p.estudioId,code:String(p.codigo||''),studyCode:String(studiesById.get(p.estudioId).codigo||'')});
+    }
+    return out.sort((a,b)=>a.studyCode.localeCompare(b.studyCode,'es',{numeric:true}) || a.code.localeCompare(b.code,'es',{numeric:true}));
+  }
+  return {priorities,openState,validBirthDate,birthdaysToday};
 });

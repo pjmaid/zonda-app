@@ -24,6 +24,12 @@ nav#tabs, #environmentBanner:not(.hidden) + nav#tabs {
   overscroll-behavior-x: contain;
 }
 nav#tabs button { flex-shrink: 0; }
+#birthdayBadge { margin-inline-start: 3px; border-radius: 1em; padding: 2px 7px; color: var(--acc-dark); background: var(--acc-soft); font-size: .85em; }
+#dashBirthdays { border-inline-start: 4px solid var(--acc); }
+#dashBirthdays p { margin: 0 0 6px; }
+#birthdayRows { list-style: none; padding: 0; margin: 0; }
+#birthdayRows li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; padding: 6px 0; }
+#birthdayRows li + li { border-top: 1px solid var(--line); }
 main, .view, [id] { scroll-margin-top: calc(var(--sticky-header-height) + 12px); }
 .skip-link {
   position: fixed;

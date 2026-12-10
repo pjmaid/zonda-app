@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const policy = require(path.join(root, 'patient-eligibility-policy.js'));
@@ -15,6 +16,16 @@ test('anonimiza identificadores del paciente antes del envío', () => {
   assert.ok(clean.replacements >= 5);
   assert.match(html, /patientEvidenceSafeText\(text\)/);
   assert.match(aiFunction, /const clean = redactText/);
+});
+
+test('quita las fechas de nacimiento del texto de elegibilidad y conserva otras fechas', () => {
+  const campos={paId:'p1',paCodigo:'',paIniciales:'',paFechaNacimiento:'1988-05-02'};
+  const ctx=vm.createContext({$:id=>({value:campos[id]}),getPatient:()=>({fechaNacimiento:'1988-05-01'}),ZondaPatientEligibility:policy});
+  const code=html.slice(html.indexOf('function patientEvidenceIdentifiers()'),html.indexOf('async function aiEvalCriteria('));
+  vm.runInContext(code,ctx);
+  const safe=ctx.patientEvidenceSafeText('1988-05-01 / 01/05/1988 / 1-5-1988 / 02.05.1988. Visita del 03/05/1988.');
+  assert.doesNotMatch(safe,/1988-05-01|01\/05\/1988|1-5-1988|02\.05\.1988/);
+  assert.match(safe,/Visita del 03\/05\/1988/);
 });
 
 test('Vertex nunca recibe documentos ni identificadores del paciente', () => {

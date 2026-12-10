@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.9.6.7 — 2026-12-10
+
+La ficha del paciente permite guardar una fecha de nacimiento opcional. Al ingresar a «Hoy», el equipo ve los cumpleaños de pacientes activos o en screening de los estudios que tiene asignados. Con la sesión abierta, la lista se actualiza al cambiar el día local. Para quienes nacieron el 29 de febrero, el aviso aparece el 28 de febrero en años no bisiestos. El aviso queda dentro de Zonda y el equipo decide si corresponde saludar.
+
 ## 0.9.5 — 2026-11-23
 
 - Corrige redirecciones de recuperación e invitación, enlaces vencidos, estados de ingreso y limpieza de sesión; conserva intactas las claves existentes.

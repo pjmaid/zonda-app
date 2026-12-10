@@ -30,6 +30,7 @@ function patientForm({patient, medication = [], persist, guardarLog, sync} = {})
   const DB = {patients: patient ? [patient] : [], records: []};
   const writes = [];
   const app = harness({DB, LOGS: {conmed: []}, PA_CRIT: {i0: 'si'}, PA_JUST: {i0: 'documentado'},
+    ZondaToday: require('../today-rules.js'),
     PA_CONMED: medication, PA_CONMED_BAJAS: [], NARR: null, NARR_PATIENT_ID: '', NARR_STUDY_ID: '',
     getPatient: id => DB.patients.find(p => p.id === id),
     getStudy: () => ({id: 'study'}), critFirma: () => 'firma',
@@ -42,7 +43,9 @@ function patientForm({patient, medication = [], persist, guardarLog, sync} = {})
       return true;
     })});
   Object.entries({paId: patient?.id || '', paCodigo: 'FICTICIO', paIniciales: 'XX',
-    paEstudio: 'study', paEstado: 'screening'}).forEach(([k, v]) => app.$(k).value = v);
+    paEstudio: 'study', paEstado: 'screening', paFechaNacimiento: patient?.fechaNacimiento || ''}).forEach(([k, v]) => app.$(k).value = v);
+  app.$('paFechaNacimiento').reportValidity = () => true;
+  app.$('paFechaNacimiento').focus = () => {};
   app.run(patientHandler);
   return {...app, writes, DB};
 }
@@ -53,6 +56,53 @@ test('guardar la ficha conserva historial y fundamentación confirmados', async 
   await app.click('btnSavePatient');
   assert.deepEqual(app.writes[0].critHistorial, patient.critHistorial);
   assert.deepEqual(app.writes[0].critNarrativa, patient.critNarrativa);
+});
+
+test('la fecha de nacimiento opcional se puede cargar, modificar y quitar', async () => {
+  const app = patientForm();
+  const campo = app.$('paFechaNacimiento');
+  for(const fecha of ['2000-02-29','1987-04-13','']){
+    campo.value = fecha;
+    await app.click('btnSavePatient');
+    assert.equal(app.DB.patients.length,1);
+    assert.equal(app.DB.patients[0].fechaNacimiento,fecha);
+  }
+});
+
+test('abrir y guardar otra edición conserva el nacimiento y limpia el campo al pasar a otra ficha', async () => {
+  const app=patientForm({patient:{id:'p1',codigo:'P001',iniciales:'AA',estado:'activo',estudioId:'study',fechaNacimiento:'1996-02-29'}});
+  app.DB.studies=[{id:'study',codigo:'DEMO',nombre:'Ejemplo'}];
+  app.DB.patients.push({id:'p2',codigo:'P002',iniciales:'BB',estudioId:'study'});
+  Object.assign(app.ctx,{visibleStudies:()=>app.DB.studies,esc:s=>s,
+    logRows:()=>[],renderPaConmed(){},togglePaSexo(){},renderPaCriterios(){},renderPaDocs(){}});
+  app.run(section('function openPatientEditor(id)', "$('paEstudio').addEventListener"));
+  app.ctx.openPatientEditor('p1');
+  assert.equal(app.$('paFechaNacimiento').value,'1996-02-29');
+  assert.equal(app.$('paFechaNacimiento').max,'2026-11-23');
+  app.$('paNotas').value='nota modificada';
+  await app.click('btnSavePatient');
+  assert.equal(app.DB.patients.find(p=>p.id==='p1').fechaNacimiento,'1996-02-29');
+  app.ctx.openPatientEditor('p2');
+  assert.equal(app.$('paFechaNacimiento').value,'');
+  app.ctx.openPatientEditor('p1');
+  app.ctx.openPatientEditor(null);
+  assert.equal(app.$('paFechaNacimiento').value,'');
+});
+
+test('una fecha de nacimiento inválida o futura no sobrescribe la ficha', async () => {
+  const app = patientForm({patient:{id:'p1',fechaNacimiento:'1995-12-31'}});
+  const campo = app.$('paFechaNacimiento');
+  for(const fecha of ['2026-11-24','1999-02-29','00-00-00']){
+    campo.value = fecha;
+    await app.click('btnSavePatient');
+    assert.equal(campo.max,'2026-11-23');
+    assert.equal(app.writes.length,0);
+    assert.equal(app.DB.patients[0].fechaNacimiento,'1995-12-31');
+  }
+  campo.value = '';
+  campo.reportValidity = () => false;
+  await app.click('btnSavePatient');
+  assert.equal(app.writes.length,0);
 });
 
 test('la medicación pendiente puede reintentarse sin crear otra ficha ni otro medicamento', async () => {

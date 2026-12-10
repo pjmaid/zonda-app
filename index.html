@@ -236,7 +236,7 @@ details>summary{color:var(--acc-dark)}
   <div id="environmentBanner" class="banner bad hidden"></div>
   <div id="connectionBanner" class="banner warn" role="status" aria-live="polite" hidden></div>
   <nav id="tabs" aria-label="Secciones de Zonda">
-    <button data-tab="dashboard" class="active" aria-current="page">📅 Hoy</button>
+    <button data-tab="dashboard" class="active" aria-current="page">📅 Hoy <span id="birthdayBadge" role="status" aria-live="polite" aria-atomic="true" hidden></span></button>
     <button data-tab="studies">📚 Estudios</button>
     <button data-tab="patients">🧑‍⚕️ Pacientes</button>
     <button data-tab="visits">📝 Visitas y evoluciones</button>
@@ -253,6 +253,11 @@ details>summary{color:var(--acc-dark)}
   <section id="view-dashboard" class="view">
     <h2>Hoy</h2>
     <div id="dashCards"></div>
+    <section id="dashBirthdays" class="card" aria-labelledby="birthdayTitle" hidden>
+      <h3 id="birthdayTitle"><span aria-hidden="true">🎂</span> Cumpleaños de hoy</h3>
+      <p class="muted small">Pacientes en seguimiento en tus estudios a quienes podés saludar hoy.</p>
+      <ul id="birthdayRows"></ul>
+    </section>
     <div id="dashPriorities"></div>
     <h3>Visitas pendientes</h3>
     <div class="toolbar">
@@ -474,6 +479,11 @@ details>summary{color:var(--acc-dark)}
       </div>
       <div class="row">
         <div class="grow"><label>Fecha basal (Día 0/1: randomización o inicio)</label><input type="date" id="paFechaBasal"></div>
+        <div class="grow">
+          <label for="paFechaNacimiento">Fecha de nacimiento (opcional)</label>
+          <input type="date" id="paFechaNacimiento" aria-describedby="paCumpleInfo">
+          <div id="paCumpleInfo" class="muted small">Se usa para avisarle al equipo el día del cumpleaños.</div>
+        </div>
         <div class="grow"><label>Estado</label>
           <select id="paEstado">
             <option value="screening">En screening</option>
@@ -1399,6 +1409,9 @@ const DICT = {
 "Registrar visita":["Record visit","Registrar visita","Visite erfassen","记录访视","Enregistrer une visite","Registra visita"],
 "Código del paciente en el estudio *":["Patient code in the study *","Código do paciente no estudo *","Patientencode in der Studie *","受试者在研究中的编号 *","Code du patient dans l'étude *","Codice del paziente nello studio *"],
 "Iniciales *":["Initials *","Iniciais *","Initialen *","姓名缩写 *","Initiales *","Iniziali *"],
+"Fecha de nacimiento (opcional)":["Date of birth (optional)","Data de nascimento (opcional)","Geburtsdatum (optional)","出生日期（可选）","Date de naissance (facultative)","Data di nascita (facoltativa)"],
+"Se usa para avisarle al equipo el día del cumpleaños.":["Used to remind the team on the patient’s birthday.","Usada para lembrar a equipe no dia do aniversário.","Erinnert das Team am Geburtstag.","用于在生日当天提醒团队。","Permet de prévenir l’équipe le jour de l’anniversaire.","Serve a ricordare al team il giorno del compleanno."],
+"Ingresá una fecha de nacimiento válida que no sea futura.":["Enter a valid date of birth that is not in the future.","Informe uma data de nascimento válida que não seja futura.","Geben Sie ein gültiges Geburtsdatum ein, das nicht in der Zukunft liegt.","请输入有效且不晚于今天的出生日期。","Saisissez une date de naissance valide qui ne soit pas dans le futur.","Inserisci una data di nascita valida che non sia futura."],
 "Estudio *":["Study *","Estudo *","Studie *","研究 *","Étude *","Studio *"],
 "Fecha basal (Día 0/1: randomización o inicio)":["Baseline date (Day 0/1: randomisation or start)","Data basal (Dia 0/1: randomização ou início)","Baseline-Datum (Tag 0/1: Randomisierung oder Start)","基线日期（第0／1天：随机或开始）","Date de référence (Jour 0/1 : randomisation ou début)","Data basale (Giorno 0/1: randomizzazione o inizio)"],
 "En screening":["In screening","Em triagem","Im Screening","筛选中","En sélection","In screening"],
@@ -2850,6 +2863,52 @@ const TAB_OF_VIEW = {
   'view-airep':'tools', 'view-chk':'tools', 'view-fact':'fact'
 };
 let safetyPage = null;
+let birthdaySessionReady=false, birthdayTimer=null, birthdaySnapshot='';
+function currentBirthdays(){
+  if(!birthdaySessionReady || !ME || !CURRENT_USER || ME.activo===false || ME.pendiente ||
+     (Store.online() && (!SESSION || !MEMBRESIA)) || $('appShell').classList.contains('hidden')) return [];
+  return ZondaToday.birthdaysToday({today:todayISO(),patients:DB.patients,studies:visibleStudies()});
+}
+function renderBirthdayNotice(){
+  const rows=currentBirthdays(), signature=JSON.stringify(rows);
+  if(signature===birthdaySnapshot) return;
+  const list=$('birthdayRows'), box=$('dashBirthdays'), badge=$('birthdayBadge');
+  const fragment=document.createDocumentFragment();
+  for(const row of rows){
+    const li=document.createElement('li'), label=document.createElement('span'), btn=document.createElement('button');
+    const patient='Paciente '+(row.code||'sin código'), study='Estudio '+(row.studyCode||'sin código');
+    label.textContent=patient+' · '+study;
+    btn.type='button'; btn.className='ghost'; btn.textContent='Ver ficha';
+    btn.setAttribute('aria-label','Ver ficha de '+patient+' · '+study);
+    btn.addEventListener('click',()=>{
+      if(currentBirthdays().some(r=>r.patientId===row.patientId && r.studyId===row.studyId)) openPatientEditor(row.patientId);
+      else renderBirthdayNotice();
+    });
+    li.append(label,btn); fragment.appendChild(li);
+  }
+  list.replaceChildren(fragment);
+  box.hidden=!rows.length;
+  badge.hidden=!rows.length;
+  badge.textContent=rows.length?'🎂 '+rows.length:'';
+  if(rows.length){ const msg=rows.length+' cumpleaños hoy'; badge.setAttribute('aria-label',msg); badge.title=msg; }
+  else{ badge.removeAttribute('aria-label'); badge.removeAttribute('title'); }
+  birthdaySnapshot=signature;
+}
+function refreshBirthdayClock(){
+  clearTimeout(birthdayTimer); birthdayTimer=null;
+  if(!birthdaySessionReady) return;
+  renderBirthdayNotice();
+  const now=new Date(), midnight=new Date(now);
+  midnight.setHours(24,0,0,0);
+  birthdayTimer=setTimeout(refreshBirthdayClock,Math.max(1,midnight-now));
+}
+function stopBirthdayNotices(){
+  birthdaySessionReady=false;
+  clearTimeout(birthdayTimer); birthdayTimer=null;
+  if(birthdaySnapshot) { birthdaySnapshot=''; renderBirthdayNotice(); }
+}
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refreshBirthdayClock(); });
+window.addEventListener('pageshow',refreshBirthdayClock);
 function showView(id){
   const view = $(id);
   if(!view) return;
@@ -3005,6 +3064,7 @@ async function savePersonalPassword(password,token){
 }
 function clearPrivateSessionData(){
   if(typeof closeSafetyReports==='function') closeSafetyReports();
+  if(typeof stopBirthdayNotices==='function') stopBirthdayNotices();
   DB={studies:[],patients:[],visits:[],docs:[],users:[],records:[],checklists:[],settings:[]};
   if(typeof Store.resetMeta==='function') Store.resetMeta();
   if(typeof DOC_RECOVERY_FILES!=='undefined') DOC_RECOVERY_FILES.clear();
@@ -3323,6 +3383,7 @@ async function enterApp(){
      que ocurra otro cambio o a que el navegador emita un nuevo evento online. */
   await syncAuditQueue();
   renderAll();
+  birthdaySessionReady=true; refreshBirthdayClock();
   showView('view-dashboard');
   applyLang();
 }
@@ -3971,6 +4032,8 @@ function openPatientEditor(id){
   $('paEstudio').innerHTML = visibleStudies().map(s=>'<option value="'+s.id+'">'+esc(s.codigo)+' — '+esc(s.nombre)+'</option>').join('');
   $('paEstudio').value = p ? p.estudioId : DB.studies[0].id;
   $('paFechaBasal').value = p ? (p.fechaBasal||'') : '';
+  $('paFechaNacimiento').max = todayISO();
+  $('paFechaNacimiento').value = p ? (p.fechaNacimiento||'') : '';
   $('paEstado').value = p ? (p.estado||'screening') : 'screening';
   $('paNotas').value = p ? (p.notas||'') : '';
   $('paSexo').value = p ? (p.sexo||'') : '';
@@ -4086,12 +4149,20 @@ $('btnSavePatient').addEventListener('click', async ()=>{
   const codigo = $('paCodigo').value.trim(), inic = $('paIniciales').value.trim();
   if(!codigo){ toast('Completá el código del paciente.'); return; }
   if(!inic){ toast('Completá las iniciales.'); return; }
+  const nacimiento=$('paFechaNacimiento');
+  nacimiento.max=todayISO();
+  if(!nacimiento.reportValidity()) return;
+  if(nacimiento.value && !ZondaToday.validBirthDate(nacimiento.value,nacimiento.max)){
+    toast(T('Ingresá una fecha de nacimiento válida que no sea futura.'));
+    nacimiento.focus(); return;
+  }
   const previo=getPatient($('paId').value);
   const p = Object.assign({},previo||{}, {
     id: $('paId').value || uid(),
     codigo, iniciales:inic,
     estudioId: $('paEstudio').value,
     fechaBasal: $('paFechaBasal').value || '',
+    fechaNacimiento: nacimiento.value,
     estado: $('paEstado').value,
     notas: $('paNotas').value.trim(),
     sexo: $('paSexo').value,
@@ -4190,6 +4261,7 @@ function renderTodayPriorities(studyId){
   return rows;
 }
 function renderDashboard(){
+  if(birthdaySessionReady) renderBirthdayNotice();
   const fStudy = $('dashFilterStudy').value || 'all';
   const fDays = $('dashFilterDays').value || 'all';
   const hoy = todayISO();
@@ -7984,7 +8056,16 @@ function openEvalModal(){
 
 function patientEvidenceIdentifiers(){
   const p=getPatient($('paId').value)||{};
-  return [p.codigo,p.iniciales,$('paCodigo').value,$('paIniciales').value].filter(Boolean);
+  const ids=[p.codigo,p.iniciales,$('paCodigo').value,$('paIniciales').value].filter(Boolean);
+  for(const dob of new Set([p.fechaNacimiento,$('paFechaNacimiento').value])){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(dob||'')) continue;
+    const [y,m,d]=dob.split('-');
+    ids.push(dob);
+    for(const sep of ['/','-','.']){
+      ids.push([d,m,y].join(sep),[+d,+m,y].join(sep));
+    }
+  }
+  return ids;
 }
 
 function patientEvidenceSafeText(text){
