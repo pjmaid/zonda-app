@@ -7,8 +7,8 @@
  */
 window.ZONDA_RUNTIME_CONFIG = Object.freeze({
   environment: 'production',
-  appVersion: '0.9.6.8',
-  releaseId: 'zonda-0.9.6.8-20261210-avisos',
+  appVersion: '0.9.6.9',
+  releaseId: 'zonda-0.9.6.9-20261210-demo-cumpleanos',
   supaUrl: 'https://aqinxboxjklsyvesdcyr.supabase.co',
   supaKey: 'sb_publishable_ypqDPv6T3S4cDuNFi2Yq2A_Lt5rJ68m'
 });

@@ -1,5 +1,9 @@
 # Registro de cambios
 
+## 0.9.6.9 — 2026-12-10
+
+En Centro Demo Zonda, **Hoy → Ver ejemplo de aviso de cumpleaños** permite ver el recordatorio del navegador y dos pacientes ficticios en protocolos accesibles para el usuario. El ejemplo está disponible cualquier día y no envía notificaciones ni modifica fichas.
+
 ## 0.9.6.8 — 2026-12-10
 
 Los avisos de cumpleaños incluyen únicamente a pacientes con estado **Activo**. Cada usuario puede activar un aviso diario en su navegador personal desde **Hoy → Avisos de cumpleaños en este navegador**, incluso con la pestaña cerrada. El aviso de pantalla bloqueada es genérico. Los códigos de pacientes y estudios se consultan dentro de la sesión.

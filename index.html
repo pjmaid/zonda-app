@@ -9,6 +9,7 @@
 <script src="quality-rules.js"></script>
 <script src="today-rules.js"></script>
 <script src="birthday-push-client.js"></script>
+<script src="birthday-demo.js"></script>
 <script src="patient-contacts.js"></script>
 <link rel="manifest" href="/zonda.webmanifest">
 <script src="flow-trace.js"></script>
@@ -262,6 +263,10 @@ details>summary{color:var(--acc-dark)}
       <p class="muted small">WhatsApp y correo abren el canal elegido para que el equipo pueda saludar al paciente.</p>
       <ul id="birthdayRows"></ul>
     </section>
+    <details id="birthdayDemo" class="card" hidden>
+      <summary><strong>Ver ejemplo de aviso de cumpleaños</strong></summary>
+      <div id="birthdayDemoBody"></div>
+    </details>
     <details id="birthdayPushPanel" class="card">
       <summary><strong>Avisos de cumpleaños en este navegador</strong></summary>
       <p>A partir de las 9, hora local de este dispositivo, podés recibir un solo aviso con la pestaña cerrada si hoy cumple años algún paciente activo de tus estudios. En <strong>Hoy</strong> vas a ver a cada paciente por separado.</p>
@@ -2892,6 +2897,25 @@ const TAB_OF_VIEW = {
   'view-agenda':'agenda', 'view-prep':'agenda', 'view-kpi':'kpi',
   'view-airep':'tools', 'view-chk':'tools', 'view-fact':'fact'
 };
+const birthdayDemoPanel=window.ZondaBirthdayDemo?.attach({document,context(){
+  if(!birthdaySessionReady || !Store.online() || !SESSION || !CURRENT_USER || !MEMBRESIA?.user_id ||
+     !ME || ME.activo===false || ME.pendiente || $('appShell').classList.contains('hidden')) return null;
+  return {orgId:MEMBRESIA.org_id,studies:visibleStudies()};
+}});
+function openBirthdayDemoLink(){
+  if(location.hash!=='#birthdayDemo' || !birthdayDemoPanel || !birthdaySessionReady) return;
+  birthdayDemoPanel.refresh();
+  const panel=$('birthdayDemo');
+  if(panel.hidden){ toast('Este ejemplo está disponible en Centro Demo Zonda.'); return; }
+  if($('view-dashboard').classList.contains('hidden')){
+    toast('El ejemplo de cumpleaños está en Hoy.');
+    return;
+  }
+  panel.open=true;
+  birthdayDemoPanel.refresh();
+  if(panel.scrollIntoView) panel.scrollIntoView({block:'center'});
+}
+window.addEventListener('hashchange',openBirthdayDemoLink);
 const patientContacts=ZondaPatientContacts.attach({
   doc:document,getBirthdays:currentBirthdays,confirmDiscard:message=>confirm(message),notify:toast,
   getContext(){
@@ -3136,6 +3160,7 @@ async function savePersonalPassword(password,token){
   return Object.assign({},result,{reused});
 }
 function clearPrivateSessionData(){
+  if(typeof birthdayDemoPanel!=='undefined') birthdayDemoPanel?.clear();
   if(typeof closeSafetyReports==='function') closeSafetyReports();
   if(typeof stopBirthdayNotices==='function') stopBirthdayNotices();
   if(typeof birthdayPushPanel!=='undefined') birthdayPushPanel.invalidate();
@@ -3461,6 +3486,8 @@ async function enterApp(){
   birthdaySessionReady=true; refreshBirthdayClock();
   birthdayPushPanel.refresh();
   showView('view-dashboard');
+  birthdayDemoPanel?.refresh();
+  openBirthdayDemoLink();
   applyLang();
 }
 
@@ -4344,6 +4371,7 @@ function renderTodayPriorities(studyId){
   return rows;
 }
 function renderDashboard(){
+  if(typeof birthdayDemoPanel!=='undefined') birthdayDemoPanel?.refresh();
   if(birthdaySessionReady) renderBirthdayNotice();
   const fStudy = $('dashFilterStudy').value || 'all';
   const fDays = $('dashFilterDays').value || 'all';
